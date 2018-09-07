@@ -360,6 +360,7 @@ pv::result_type<expr_t*> expression(token_iterator it) {
 	constexpr auto addition =
 		(multiplication & pv::rep<std::vector>((term_v<token::add> | term_v<token::sub>) & multiplication))[pv::foldl<pt::fn<to_bin_expr_l>>]
 		;
+	return addition(it);
 }
 ```
 Now let's see it evaluating something:
