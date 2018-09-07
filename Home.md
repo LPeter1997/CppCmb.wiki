@@ -3,7 +3,7 @@
  2. [A simple parser](#a-simple-parser)
  3. The combinators
  4. Transformations
- 5. Recursion
+ 5. Advanced parser and recursion
 
 ## Structure of the library
 
@@ -29,8 +29,8 @@ We will assume that we have the following `token` type:
 ```c++
 struct token {
     enum type {
-        number, left_paren, right_paren,
-        plus, minus, star, slash, hat,
+        num, lparen, rparen,
+        add, sub, mul, div, expon, // +, -, *, /, ^
         epsilon
     };
     type ty;
@@ -120,12 +120,52 @@ auto result2 = pv::seq(term_v<token::add>, term_v<token::num>)(std::cbegin(token
 if (result1 && result2) {
 	std::puts("Success!");
 	auto& data1 = result1->first;
-	auto& data2 = result1->first;
+	auto& data2 = result2->first;
 }
 else {
 	std::puts("Fail!");
 }
 ```
 This will only succeed when there is a plus sign followed by a number. On success, `data1` and `data2` will contain a tuple of two tokens.
+
+Sequencing is such a common operation, that it got it's own `operator&`, so the above can be rewritten as:
+```c++
+// Template-style
+auto result1 = (term_t<token::add>() & term_t<token::num>())(std::cbegin(tokens));
+// Value-style
+auto result2 = (term_v<token::add> & term_v<token::num>)(std::cbegin(tokens));
+```
+As you can see, template-style parsers need to be instantiated to be used with the operators.
+
+Also, it's worth mentioning that most of the time you should factor out your parser:
+```c++
+// Template-style
+auto parser1 = term_t<token::add>() & term_t<token::num>();
+auto result1 = parser1(std::cbegin(tokens));
+// Value-style
+auto parser2 = term_v<token::add> & term_v<token::num>;
+auto result2 = parser2(std::cbegin(tokens));
+```
+_From now on, the execution in the examples will be omitted._
+
+### Alternatives
+It's common that the grammar has alternatives for a given rule. Let's say, we want to parse a number that is preceded either by a plus, or a minus sign. This is where the `alt` combinator comes into the picture:
+```c++
+// Template-style
+auto parser1 = pt::seq<
+	pt::alt<term_t<token::add>, term_t<token::sub>>,
+	term_t<token::num>
+>();
+// Value-style
+auto parser2 = pv::seq(
+	pv::alt(term_v<token::add>, term_v<token::sub>),
+	term_v<token::num>
+);
+```
+This parser only recognizes numbers prefixed with `+` or '-'. Alternatives are as common as sequences, so there is an `operator|` for them. We can rewrite the whole thing like this (only showing the value-style):
+```c++
+auto parser2 = (term_v<token::add> | term_v<token::sub>) & term_v<token::num>;
+```
+**Note: Using the operator syntax is equivalent to the function/template syntax. You can even mix them.**
 
 TODO: Write the remaining wiki...
