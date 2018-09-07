@@ -175,6 +175,17 @@ auto parser2 = (term_v<token::add> | term_v<token::sub>) & term_v<token::num>;
 Here is a complete list of all of the combinators and their usage:
 
 * `one`: Returns the current token and advances the position. Always succeeds.
+* `opt`: Makes a combinator optional. The resulting data will be wrapped into an `std::optional`. Always succeeds. For example, if we want an optional `+` or `-` before a number:
+```c++
+auto parser = pv::opt(term_v<token::add> | term_v<token::sub>) & term_v<token::num>;
+```
+* `seq`: Sequences combinators, applying one after another. Only succeeds if all of the elements succeed. The results are concatenated into a single tuple. Has an alternate `operator&` for nicer syntax.
+* `alt`: Tries to apply all of the provided combinators until one of them succeeds. The succeeding one is returned. If none succeeds, it fails. It's required to have all the cases return the same type of value. If multiple can succeed, the first one will be returned. Has an alternate `operator|` for nicer syntax.
+* `rep`: Repeatedly applies a combinator while it succeeds. Collects the results into a container. Always succeeds. For example, if we want to accept any number of `+` symbols before a number:
+```c++
+auto parser = pv::rep<std::vector>(term_v<token::add>) & term_v<token::num>;
+```
+* `rep1`: Same as `rep`, but only accepts the result if it matched at least once, fails otherwise.
 
 ## Transformations
 
