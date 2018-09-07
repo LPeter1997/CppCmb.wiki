@@ -1,8 +1,8 @@
 # Basic usage
  1. [Structure of the library](#structure-of-the-library)
  2. [A simple parser](#a-simple-parser)
- 3. The combinators
- 4. Transformations
+ 3. [The combinators](#the-combinators)
+ 4. [Transformations](#transformations)
  5. Advanced parser and recursion
 
 ## Structure of the library
@@ -162,10 +162,20 @@ auto parser2 = pv::seq(
 	term_v<token::num>
 );
 ```
+**Note: All alternatives must result in the same type. If one results in one token, the other must too. The return type is deduced from the first option in the alternatives. If you wish to have different structures in the alternatives, look into the [transformations](#transformations) chapter.**
+
 This parser only recognizes numbers prefixed with `+` or '-'. Alternatives are as common as sequences, so there is an `operator|` for them. We can rewrite the whole thing like this (only showing the value-style):
 ```c++
 auto parser2 = (term_v<token::add> | term_v<token::sub>) & term_v<token::num>;
 ```
 **Note: Using the operator syntax is equivalent to the function/template syntax. You can even mix them.**
+
+## The combinators
+
+Here is a complete list of all of the combinators and their usage:
+
+* `one`: Returns the current token and advances the position. Always succeeds.
+
+## Transformations
 
 TODO: Write the remaining wiki...
