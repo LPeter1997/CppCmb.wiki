@@ -238,4 +238,147 @@ auto parser = (term_v<token::lparen> & term_v<token::num> & term_v<token::rparen
 
 ## Advanced parser and recursion
 
-TODO: Write the remaining wiki...
+Now that you know all of the tools the library provides, we'll build an example mathematical expression parser with the following EBNF grammar:
+```
+expression ::= addition
+addition ::= multiplication { ('+' | '-') multiplication }
+multiplication ::= exponentiation { ('+' | '-') exponentiation }
+exponentiation ::= { atomic '^' } atomic
+atomic ::= NUMBER | '(' expression ')'
+```
+This is a complex-enough grammar to show the capabilities of the library: it contains recursion, left and right-associative operators.
+
+First, we will define an AST:
+```c++
+struct expr_t {
+	virtual double eval() const = 0;
+};
+
+struct num_expr_t : public expr_t {
+	int val;
+
+	explicit num_expr_t(token const& tok)
+		: val(std::stoi(tok.val)) {
+	}
+
+	virtual double eval() const override {
+		return double(val);
+	}
+};
+
+struct bin_expr_t : public expr_t {
+	token::type op;
+	expr_t* left;
+	expr_t* right;
+
+	explicit bin_expr_t(token::type op, expr_t* l, expr_t* r)
+		: op(op), left(l), right(r) {
+	}
+
+	virtual double eval() const override {
+		auto l = left->eval();
+		auto r = right->eval();
+
+		switch (op) {
+		case token::add: return l + r;
+		case token::sub: return l - r;
+		case token::mul: return l * r;
+		case token::div: return l / r;
+		case token::expon: return std::pow(l, r);
+
+		default: assert(false);
+		}
+		return 0.0;
+	}
+};
+```
+_Note: This is not a tutorial on compiler design. This is not a nice AST design, but it's simple and short enough for our purposes._
+
+We will also need some transformation functions that create these AST nodes:
+```c++
+expr_t* to_int_expr(token const& num) {
+	return new num_expr_t(num);
+}
+
+// Left-folding variant
+expr_t* to_bin_expr_l(expr_t* left, std::tuple<token, expr_t*> const& right) {
+	return new bin_expr_t(std::get<0>(right).ty, left, std::get<1>(right));
+}
+
+// Right-folding variant
+expr_t* to_bin_expr_r(std::tuple<expr_t*, token> const& left, expr_t* right) {
+	return new bin_expr_t(std::get<1>(left).ty, std::get<0>(left), right);
+}
+```
+The folding functions will clear up once we actually write down the parsers.
+
+We need a way to recurse on the `expression` grammar element. A trick we can use is to wrap the whole function in the expression parser function because then we can simply refer to it. Recommendations of other ways to do recursion are welcomed. So we start by:
+```c++
+pv::result_type<expr_t*> expression(token_iterator it) {
+	// Sub-rules come here...
+}
+```
+Then we need to write the lowest level sub-rule, which is `atomic`. It's very simple, it's either a recursive call between parenthesis, or just a number literal:
+```c++
+constexpr auto atomic =
+	  (term_v<token::lparen> & pv::wrap<expression> & term_v<token::rparen>)[pv::select<1>]
+	| term_v<token::num>[pv::fn<to_int_expr>]
+	;
+```
+Note, that we need to wrap the `expression` combinator in `wrap`, because it's just a function pointer. `wrap` makes it into a combinator.
+
+The next rule is exponentiation. It's a right associative operation between atomic elements:
+```c++
+constexpr auto exponentiation =
+	(pv::rep<std::vector>(atomic & term_v<token::expon>) & atomic)[pv::foldr<pt::fn<to_bin_expr_r>>]
+	;
+```
+Notice, that `foldr` got a parameter as a type, so we had to use the type-style module. This is due to the limitation of non-type template arguments in C++. Maybe it could be resolved by reworking this part of the library a bit.
+
+The lats two rules are almost identical, both multiplication and addition are left-associative:
+```c++
+constexpr auto multiplication =
+	(exponentiation & pv::rep<std::vector>((term_v<token::mul> | term_v<token::div>) & exponentiation))[pv::foldl<pt::fn<to_bin_expr_l>>]
+	;
+constexpr auto addition =
+	(multiplication & pv::rep<std::vector>((term_v<token::add> | term_v<token::sub>) & multiplication))[pv::foldl<pt::fn<to_bin_expr_l>>]
+	;
+```
+Lastly, we just need to invoke addition and return it's result. The whole parser:
+```c++
+pv::result_type<expr_t*> expression(token_iterator it) {
+	constexpr auto atomic =
+		  (term_v<token::lparen> & pv::wrap<expression> & term_v<token::rparen>)[pv::select<1>]
+		| term_v<token::num>[pv::fn<to_int_expr>]
+		;
+	constexpr auto exponentiation =
+		(pv::rep<std::vector>(atomic & term_v<token::expon>) & atomic)[pv::foldr<pt::fn<to_bin_expr_r>>]
+		;
+	constexpr auto multiplication =
+		(exponentiation & pv::rep<std::vector>((term_v<token::mul> | term_v<token::div>) & exponentiation))[pv::foldl<pt::fn<to_bin_expr_l>>]
+		;
+	constexpr auto addition =
+		(multiplication & pv::rep<std::vector>((term_v<token::add> | term_v<token::sub>) & multiplication))[pv::foldl<pt::fn<to_bin_expr_l>>]
+		;
+}
+```
+Now let's see it evaluating something:
+```c++
+auto tokens = lex("2*(1+2)^3+1-2+3");
+auto parser = pv::wrap<expression>;
+auto result = parser(std::cbegin(tokens));
+
+if (result) {
+	std::puts("Success!");
+	std::printf("Evaluates to: %lf\n", std::get<0>(result->first)->eval());
+}
+else {
+	std::puts("Fail!");
+}
+```
+The output we get is:
+```
+Success!
+Evaluates to: 56.000000
+```
+Which is the expected value for this formula, obeying precedence and association rules.
