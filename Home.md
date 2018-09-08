@@ -261,7 +261,7 @@ using term_t = pt::map<pt::one, pt::filter<pt::fn<match_predicate<Expected_Type>
 
 // Value-style
 template <token::type Expected_Type>
-static constexpr auto term_v = pv::one[pv::filter<pt::fn<match_predicate<Expected_Type>>>];
+static constexpr auto term_v = pv::one[pv::filter(pv::fn<match_predicate<Expected_Type>>)];
 ```
 
 ### Transformations provided by the library
@@ -372,18 +372,17 @@ Note, that we need to wrap the `expression` combinator in `wrap`, because it's j
 The next rule is exponentiation. It's a right associative operation between atomic elements:
 ```c++
 constexpr auto exponentiation =
-	(pv::rep<std::vector>(atomic & term_v<token::expon>) & atomic)[pv::foldr<pt::fn<to_bin_expr_r>>]
+	(pv::rep<std::vector>(atomic & term_v<token::expon>) & atomic)[pv::foldr(pv::fn<to_bin_expr_r>)]
 	;
 ```
-Notice, that `foldr` got a parameter as a type, so we had to use the type-style module. This is due to the limitation of non-type template arguments in C++. Maybe it could be resolved by reworking this part of the library a bit.
 
 The lats two rules are almost identical, both multiplication and addition are left-associative:
 ```c++
 constexpr auto multiplication =
-	(exponentiation & pv::rep<std::vector>((term_v<token::mul> | term_v<token::div>) & exponentiation))[pv::foldl<pt::fn<to_bin_expr_l>>]
+	(exponentiation & pv::rep<std::vector>((term_v<token::mul> | term_v<token::div>) & exponentiation))[pv::foldl(pv::fn<to_bin_expr_l>)]
 	;
 constexpr auto addition =
-	(multiplication & pv::rep<std::vector>((term_v<token::add> | term_v<token::sub>) & multiplication))[pv::foldl<pt::fn<to_bin_expr_l>>]
+	(multiplication & pv::rep<std::vector>((term_v<token::add> | term_v<token::sub>) & multiplication))[pv::foldl(pv::fn<to_bin_expr_l>)]
 	;
 ```
 Lastly, we just need to invoke addition and return it's result. The whole parser:
@@ -394,13 +393,13 @@ pv::result_type<expr_t*> expression(token_iterator it) {
 		| term_v<token::num>[pv::fn<to_int_expr>]
 		;
 	constexpr auto exponentiation =
-		(pv::rep<std::vector>(atomic & term_v<token::expon>) & atomic)[pv::foldr<pt::fn<to_bin_expr_r>>]
+		(pv::rep<std::vector>(atomic & term_v<token::expon>) & atomic)[pv::foldr(pv::fn<to_bin_expr_r>)]
 		;
 	constexpr auto multiplication =
-		(exponentiation & pv::rep<std::vector>((term_v<token::mul> | term_v<token::div>) & exponentiation))[pv::foldl<pt::fn<to_bin_expr_l>>]
+		(exponentiation & pv::rep<std::vector>((term_v<token::mul> | term_v<token::div>) & exponentiation))[pv::foldl(pv::fn<to_bin_expr_l>)]
 		;
 	constexpr auto addition =
-		(multiplication & pv::rep<std::vector>((term_v<token::add> | term_v<token::sub>) & multiplication))[pv::foldl<pt::fn<to_bin_expr_l>>]
+		(multiplication & pv::rep<std::vector>((term_v<token::add> | term_v<token::sub>) & multiplication))[pv::foldl(pv::fn<to_bin_expr_l>)]
 		;
 	return addition(it);
 }
