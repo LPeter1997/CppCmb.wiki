@@ -247,9 +247,26 @@ using term_t = pt::map<pt::one, pt::fn<match_mapper<Expected_Type>>>;
 template <token::type Expected_Type>
 static constexpr auto term_v = pv::one[pv::fn<match_mapper<Expected_Type>>];
 ```
+If we use the library-provided `filter` transformation, we can implement it even nicer with a predicate:
+```c++
+// Token matching predicate
+template <token::type Expected_Type>
+constexpr bool match_predicate(token const& tok) {
+	return tok.ty == Expected_Type;
+}
+
+// Template-style
+template <token::type Expected_Type>
+using term_t = pt::map<pt::one, pt::filter<pt::fn<match_predicate<Expected_Type>>>>;
+
+// Value-style
+template <token::type Expected_Type>
+static constexpr auto term_v = pv::one[pv::filter<pt::fn<match_predicate<Expected_Type>>>];
+```
 
 ### Transformations provided by the library
 To make things easier, the library provides some common transformation functions:
+* `filter`: Succeeds or fails based on a predicate.
 * `select`: Selects elements from the result. For example, if you want a number between parenthesis but only care about the number itself, you can do it like so:
 ```c++
 auto parser = (term_v<token::lparen> & term_v<token::num> & term_v<token::rparen>)[pv::select<1>];
