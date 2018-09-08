@@ -67,7 +67,7 @@ else {
 The combinator `one` returns the current element in the input, it always succeeds. Both style of combinators do the exact same thing, the only difference is that the template-style one had to be instantiated before usage (hence the extra parentheses). There will be more significant differences along the way.
 
 ### Matching a token
-A common thing you want to do (almost all operations on terminals) when parsing is matching the current token with something (like a token type). As this library aims to be generic, it doesn't have the concept of tokens or token types. Because of this, the terminal matching functionality has to be implemented by the library user (the library could help somehow, advices are welcome). The match implementation in our situation:
+A common thing you want to do (almost all operations on terminals) when parsing is matching the current token with something (like a token type). As this library aims to be generic, it doesn't have the concept of tokens or token types. Because of this, the terminal matching functionality has to be implemented by the library user. The match implementation in our situation:
 ```c++
 template <token::type Expected_Type>
 constexpr pv::result_type<token> match_combinator(token_iterator it) {
@@ -80,6 +80,8 @@ constexpr pv::result_type<token> match_combinator(token_iterator it) {
 	return std::nullopt;
 }
 ```
+**Note: Later, when [transformations](#transformations) are discussed, there will be a [more elegant implementation](#transformations-that-can-fail) of this functionality.**
+
 The `result_type` is an alias for the return type, you just list the things the combinator returns. It can be found both in the template-style and the value-style module.
 
 Before we can use this as a combinator, we have to wrap it:
@@ -224,6 +226,29 @@ Mapping also has it's unique operator to make it less verbose, the `operator[]`.
 ```c++
 auto parser = (pv::opt(term_v<token::add> | term_v<token::sub>) & term_v<token::num>)[pv::fn<to_int>];
 ```
+
+### Transformations that can fail
+Sometimes the parser needs to fail at a transformation, and we need to be able to express that the transformation failed, and so should the parser. There is a type in both the template-style and value-style modules called `expected<T>`, which is basically an optional with the exact same operations (they are not compatible however!) If the mapping function returns with this type, it can signal the failure of the transformation by returning a null option. With this, we can implement the single token matching functionality a lot nicer:
+```c++
+// A transformation that could fail
+template <token::type Expected_Type>
+constexpr pv::expected<token> match_mapper(token const& tok) {
+	if (tok.ty == Expected_Type) {
+		return tok;
+	}
+	return std::nullopt;
+}
+
+// Template-style
+template <token::type Expected_Type>
+using term_t = pt::map<pt::one, pt::fn<match_mapper<Expected_Type>>>;
+
+// Value-style
+template <token::type Expected_Type>
+static constexpr auto term_v = pv::one[pv::fn<match_mapper<Expected_Type>>];
+```
+
+### Transformations provided by the library
 To make things easier, the library provides some common transformation functions:
 * `select`: Selects elements from the result. For example, if you want a number between parenthesis but only care about the number itself, you can do it like so:
 ```c++
