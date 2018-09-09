@@ -183,6 +183,10 @@ Here is a complete list of all of the combinators and their usage:
 ```c++
 auto parser = pv::opt(term_v<token::add> | term_v<token::sub>) & term_v<token::num>;
 ```
+`opt` also has it's own operator, the `operator~`. Rewriting the previous example:
+```c++
+auto parser = ~(term_v<token::add> | term_v<token::sub>) & term_v<token::num>;
+``
 * `seq`: Sequences combinators, applying one after another. Only succeeds if all of the elements succeed. The results are concatenated into a single tuple. Has an alternate `operator&` for nicer syntax.
 * `alt`: Tries to apply all of the provided combinators until one of them succeeds. The succeeding one is returned. If none succeeds, it fails. It's required to have all the cases return the same type of value. If multiple can succeed, the first one will be returned. Has an alternate `operator|` for nicer syntax.
 * `rep`: Repeatedly applies a combinator while it succeeds. Collects the results into a container. Always succeeds. For example, if we want to accept any number of `+` symbols before a number:
@@ -226,6 +230,10 @@ auto parser = pv::map(pv::opt(term_v<token::add> | term_v<token::sub>) & term_v<
 Mapping also has it's unique operator to make it less verbose, the `operator[]`. The previous example rewritten:
 ```c++
 auto parser = (pv::opt(term_v<token::add> | term_v<token::sub>) & term_v<token::num>)[pv::fn<to_int>];
+```
+Note, that `opt` also has it's own operator, so this can be further rewritten to:
+```c++
+auto parser = (~(term_v<token::add> | term_v<token::sub>) & term_v<token::num>)[pv::fn<to_int>];
 ```
 
 ### Transformations that can fail
