@@ -21,6 +21,8 @@ All combinators return with the type:
 ```c++
 std::optional<std::pair<std::tuple<Elements...>, TokenIterator>>
 ```
+**Note: If the tuple has a single element, it's automatically unwrapped for you.**
+
 If the optional if null, then the parser failed. If not, then the first element in the pair will be the tuple of all of the elements that have been parsed, and the second element is the iterator to the remaining output.
 
 ## A simple parser
