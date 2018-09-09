@@ -73,7 +73,7 @@ template <token::type Expected_Type>
 constexpr pv::result_type<token> match_combinator(token_iterator it) {
 	auto result = pv::one(it);
 	if (result) {
-		if (std::get<0>(result->first).ty == Expected_Type) {
+		if (result->first.ty == Expected_Type) {
 			return result;
 		}
 	}
