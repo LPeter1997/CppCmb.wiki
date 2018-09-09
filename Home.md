@@ -168,7 +168,7 @@ auto parser2 = pv::seq(
 ```
 **Note: All alternatives must result in the same type. If one results in one token, the others must too. The return type is deduced from the first option in the alternatives. If you wish to have different structures in the alternatives, look into the [transformations](#transformations) chapter.**
 
-This parser only recognizes numbers prefixed with `+` or '-'. Alternatives are as common as sequences, so there is an `operator|` for them. We can rewrite the whole thing like this (only showing the value-style):
+This parser only recognizes numbers prefixed with `+` or `-`. Alternatives are as common as sequences, so there is an `operator|` for them. We can rewrite the whole thing like this (only showing the value-style):
 ```c++
 auto parser2 = (term_v<token::add> | term_v<token::sub>) & term_v<token::num>;
 ```
