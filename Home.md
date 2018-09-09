@@ -209,10 +209,10 @@ Here the parser will have a return type `result_type<int>` instead of `result_ty
 Here is a more complex example, where we can have an optional sign before the number and we want to convert it to the resulting value:
 ```c++
 // Mapper
-int to_int(std::optional<std::tuple<token>> const& sign, token const& num) {
+int to_int(std::optional<token> const& sign, token const& num) {
 	int value =  std::stoi(num.val);
 	if (sign) {
-		if (std::get<0>(*sign).ty == token::sub) {
+		if (sign->ty == token::sub) {
 			value = -value;
 		}
 	}
@@ -222,7 +222,6 @@ int to_int(std::optional<std::tuple<token>> const& sign, token const& num) {
 // Parser
 auto parser = pv::map(pv::opt(term_v<token::add> | term_v<token::sub>) & term_v<token::num>, pv::fn<to_int>);
 ```
-As you can see, even a single element in the optional is stored in a tuple. It's yet to be solved by the library to automatically unwrap single values when possible.
 
 Mapping also has it's unique operator to make it less verbose, the `operator[]`. The previous example rewritten:
 ```c++
