@@ -242,11 +242,11 @@ auto parser = (~(term_v<token::add> | term_v<token::sub>) & term_v<token::num>)[
 ```
 
 ### Transformations that can fail
-Sometimes the parser needs to fail at a transformation, and we need to be able to express that the transformation failed, and so should the parser. There is a type in both the template-style and value-style modules called `expected<T>`, which is basically an optional with the exact same operations (they are not compatible however!) If the mapping function returns with this type, it can signal the failure of the transformation by returning a null option. With this, we can implement the single token matching functionality a lot nicer:
+Sometimes the parser needs to fail at a transformation, and we need to be able to express that the transformation failed, and so should the parser. There is a type in both the template-style and value-style modules called `maybe<T>`, which is basically an optional with the exact same operations (they are not compatible however!) If the mapping function returns with this type, it can signal the failure of the transformation by returning a null option. With this, we can implement the single token matching functionality a lot nicer:
 ```c++
 // A transformation that could fail
 template <token::type Expected_Type>
-constexpr pv::expected<token> match_mapper(token const& tok) {
+constexpr pv::maybe<token> match_mapper(token const& tok) {
 	if (tok.ty == Expected_Type) {
 		return tok;
 	}
