@@ -179,6 +179,10 @@ auto parser2 = (term_v<token::add> | term_v<token::sub>) & term_v<token::num>;
 Here is a complete list of all of the combinators and their usage:
 
 * `succ`: Always succeeds, does not advance the position. Returns an empty tuple as a result.
+* `fail`: Always fails. Data type needs to be provided. For example, if we want to parse two `int`s, but we fail, we can do so by:
+```c++
+return pv::fail<int, int>(it);
+```
 * `one`: Returns the current token and advances the position. Always succeeds.
 * `opt`: Makes a combinator optional. The resulting data will be wrapped into an `std::optional`. Always succeeds. For example, if we want an optional `+` or `-` before a number:
 ```c++
