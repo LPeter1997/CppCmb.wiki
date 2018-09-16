@@ -90,11 +90,11 @@ Before we can use this as a combinator, we have to wrap it:
 ```c++
 // Template-style
 template <token::type Expected_Type>
-using term_t = pt::wrap<match_combinator<Expected_Type>>;
+using term_t = pt::cmb<match_combinator<Expected_Type>>;
 
 // Value-style
 template <token::type Expected_Type>
-static constexpr auto term_v = pv::wrap<match_combinator<Expected_Type>>;
+static constexpr auto term_v = pv::cmb<match_combinator<Expected_Type>>;
 ```
 **Note: In the examples things are shown both the template-style and the value-style way. You don't have to do that, just stick to the one you prefer, or mix them as you feel like.**
 
@@ -377,11 +377,11 @@ pv::result_type<expr_t*> expression(token_iterator it) {
 Then we need to write the lowest level sub-rule, which is `atomic`. It's very simple, it's either a recursive call between parenthesis, or just a number literal:
 ```c++
 constexpr auto atomic =
-	  (term_v<token::lparen> & pv::wrap<expression> & term_v<token::rparen>)[pv::select<1>]
+	  (term_v<token::lparen> & pv::cmb<expression> & term_v<token::rparen>)[pv::select<1>]
 	| term_v<token::num>[pv::fn<to_int_expr>]
 	;
 ```
-Note, that we need to wrap the `expression` combinator in `wrap`, because it's just a function pointer. `wrap` makes it into a combinator.
+Note, that we need to wrap the `expression` combinator in `cmb`, because it's just a function pointer. `cmb` makes it into a combinator.
 
 The next rule is exponentiation. It's a right associative operation between atomic elements:
 ```c++
@@ -403,7 +403,7 @@ Lastly, we just need to invoke addition and return it's result. The whole parser
 ```c++
 pv::result_type<expr_t*> expression(token_iterator it) {
 	constexpr auto atomic =
-		  (term_v<token::lparen> & pv::wrap<expression> & term_v<token::rparen>)[pv::select<1>]
+		  (term_v<token::lparen> & pv::cmb<expression> & term_v<token::rparen>)[pv::select<1>]
 		| term_v<token::num>[pv::fn<to_int_expr>]
 		;
 	constexpr auto exponentiation =
@@ -421,7 +421,7 @@ pv::result_type<expr_t*> expression(token_iterator it) {
 Now let's see it evaluating something:
 ```c++
 auto tokens = lex("2*(1+2)^3+1-2+3");
-auto parser = pv::wrap<expression>;
+auto parser = pv::cmb<expression>;
 auto result = parser(std::cbegin(tokens));
 
 if (result) {
