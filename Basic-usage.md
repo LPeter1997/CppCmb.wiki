@@ -1,11 +1,10 @@
-# Basic usage
  1. [Structure of the library](#structure-of-the-library)
  2. [A simple parser](#a-simple-parser)
  3. [The combinators](#the-combinators)
  4. [Transformations](#transformations)
  5. [Advanced parser and recursion](#advanced-parser-and-recursion)
 
-## Structure of the library
+# Structure of the library
 
 The library lives in the `cppcmb` namespace. There are two main modules that you can use from there: `combinator_types` and `combinator_values`. The first one operates on types and allows you to write grammar with template syntax, the second one works with values and includes some operators for a more natural grammar notation. There is full interop between the two, you can even mix them (the values module is basically an instantiation wrapper of the types module).
 
@@ -16,7 +15,7 @@ using pt = cppcmb::combinator_types<token_iterator>;
 using pv = cppcmb::combinator_values<token_iterator>;
 ```
 
-### Result types
+## Result types
 All combinators return with the type:
 ```c++
 std::optional<std::pair<std::tuple<Elements...>, TokenIterator>>
@@ -25,7 +24,7 @@ std::optional<std::pair<std::tuple<Elements...>, TokenIterator>>
 
 If the optional if null, then the parser failed. If not, then the first element in the pair will be the tuple of all of the elements that have been parsed, and the second element is the iterator to the remaining output.
 
-## A simple parser
+# A simple parser
 
 We will assume that we have the following `token` type:
 ```c++
@@ -45,7 +44,7 @@ std::vector<token> lex(char const* src);
 ```
 **Note: it is very important to have your token list terminated with a token that can only appear at the end of file to avoid out-of-bounds errors. Usually the token type `epsilon` or `end_of_file` is used for this.**
 
-### A baby parser
+## A baby parser
 The simplest parser we can make is one that reads a token and accepts it anyway:
 ```c++
 auto tokens = lex("+12");
@@ -68,7 +67,7 @@ else {
 ```
 The combinator `one` returns the current element in the input, it always succeeds. Both style of combinators do the exact same thing, the only difference is that the template-style one had to be instantiated before usage (hence the extra parentheses). There will be more significant differences along the way.
 
-### Matching a token
+## Matching a token
 A common thing you want to do (almost all operations on terminals) when parsing is matching the current token with something (like a token type). As this library aims to be generic, it doesn't have the concept of tokens or token types. Because of this, the terminal matching functionality has to be implemented by the library user. The match implementation in our situation:
 ```c++
 template <token::type Expected_Type>
@@ -113,7 +112,7 @@ else {
 }
 ```
 
-### Sequencing tokens
+## Sequencing tokens
 Most of the times you'll want tokens and combinators to match in a sequence and retrieve all of the matched values. Sequencing can be done with the `seq` combinator. For example, we want to recognize numbers with a plus sign before them:
 ```c++
 // Template-style
@@ -152,7 +151,7 @@ auto result2 = parser2(std::cbegin(tokens));
 ```
 _From now on, the execution in the examples will be omitted._
 
-### Alternatives
+## Alternatives
 It's common that the grammar has alternatives for a given rule. Let's say, we want to parse a number that is preceded either by a plus, or a minus sign. This is where the `alt` combinator comes into the picture:
 ```c++
 // Template-style
@@ -174,7 +173,7 @@ auto parser2 = (term_v<token::add> | term_v<token::sub>) & term_v<token::num>;
 ```
 **Note: Using the operator syntax is equivalent to the function/template syntax. You can even mix them.**
 
-## The combinators
+# The combinators
 
 Here is a complete list of all of the combinators and their usage:
 
@@ -200,7 +199,7 @@ auto parser = pv::rep<std::vector>(term_v<token::add>) & term_v<token::num>;
 ```
 * `rep1`: Same as `rep`, but only accepts the result if it matched at least once, fails otherwise.
 
-## Transformations
+# Transformations
 Sometimes we need to normalize our resulting values (building an AST for example). We can apply transformations to successful combinator results using the `map` function. It requires a combinator and a function that transforms the data if it was successful. For example, we can turn number tokens into actual integers:
 ```c++
 // The converter function
@@ -241,7 +240,7 @@ Note, that `opt` also has it's own operator, so this can be further rewritten to
 auto parser = (~(term_v<token::add> | term_v<token::sub>) & term_v<token::num>)[pv::fn<to_int>];
 ```
 
-### Transformations that can fail
+## Transformations that can fail
 Sometimes the parser needs to fail at a transformation, and we need to be able to express that the transformation failed, and so should the parser. There is a type in both the template-style and value-style modules called `maybe<T>`, which is basically an optional with the exact same operations (they are not compatible however!) If the mapping function returns with this type, it can signal the failure of the transformation by returning a null option. With this, we can implement the single token matching functionality a lot nicer:
 ```c++
 // A transformation that could fail
@@ -278,7 +277,7 @@ template <token::type Expected_Type>
 static constexpr auto term_v = pv::one[pv::filter(pv::fn<match_predicate<Expected_Type>>)];
 ```
 
-### Transformations provided by the library
+## Transformations provided by the library
 To make things easier, the library provides some common transformation functions:
 * `filter`: Succeeds or fails based on a predicate.
 * `select`: Selects elements from the result. For example, if you want a number between parenthesis but only care about the number itself, you can do it like so:
@@ -292,7 +291,7 @@ auto parser = (term_v<token::lparen> & term_v<token::num> & term_v<token::rparen
 * `foldl`: Applies folding from left to a result type of `(initial value, list)`.
 * `foldr`: Applies folding from right to a result type of `(list, initial value)`.
 
-## Advanced parser and recursion
+# Advanced parser and recursion
 
 Now that you know all of the tools the library provides, we'll build an example mathematical expression parser with the following EBNF grammar:
 ```
