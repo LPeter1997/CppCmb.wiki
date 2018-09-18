@@ -37,7 +37,7 @@ struct transform_to_d_if_a<A> {
 
 Higher-order transformations define the actual combinator type as an alias called `fn`. For example, selecting only the first and third elements:
 ```c++
-ct::select<0, 2>::fn
+using result = ct::map</* parse something */, ct::select<0, 2>::template fn>::cmb<input>;
 ```
 
 `filter` requires that the predicate has a bool, called `value` defined to indicate the filter's acceptance.
