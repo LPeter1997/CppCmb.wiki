@@ -5,7 +5,7 @@
  4. [Parsing multiple things in a sequence](#Parsing-multiple-things-in-a-sequence)
  5. [Transforming the parsed value](#Transforming-the-parsed-value)
  6. [Parsing alternatives](#Parsing-alternatives)
- 7. [Parsing many of the same thing](# Parsing-many-of-the-same-thing)
+ 7. [Parsing many of the same thing](#Parsing-many-of-the-same-thing)
  8. [Optional elements](#Optional-elements)
  9. [Matching the end](#Matching-the-end)
 
