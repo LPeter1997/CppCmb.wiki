@@ -8,6 +8,7 @@
  7. [Parsing many of the same thing](#Parsing-many-of-the-same-thing)
  8. [Optional elements](#Optional-elements)
  9. [Matching the end](#Matching-the-end)
+ 10. [Recursion](#Recursion)
 
 # Goals of the library
 This library tries to provide a simple way to write parsers as natural as possible. As you will see later in the tutorials, the library is capable of parsing from a DSL that is very close to BNF notation.
@@ -53,7 +54,7 @@ Characters consumed: 1
 Value: 'H'
 ```
 But what if there is no input? Let's try to apply the same parser with the following source:
-```
+```c++
 std::string_view src2 = "";
 auto reader2 = pc::reader(src2);
 ```
@@ -82,7 +83,7 @@ assert(success.remaining() == 3);
 # Transforming the parsed value
 Most of the times having the raw parsed data is useless, because we want to do evaluation, build a parse tree or just simply ignore some elements that are only significant for parsing - like parenthesis usually. We want to be able to invoke a function that transforms the parsed value into something more useful. We can use the `operator[]` for that.
 Let's see an example, where we tranfrorm a parsed character into it's upper-case form:
-```
+```c++
 auto parser = pc::one[toupper];
 std::string_view src = "abc";
 auto value = parser.apply(pc::reader(src)).success().value(); // We cheat a bit to shorten examples
@@ -90,7 +91,7 @@ assert(value == 'A');
 ```
 ## Transformations that can fail
 Sometimes it's easier to implement a feature (like matching a certain character) if we can somehow tell the transformation to fail the parse. This is possible by returning a `maybe<T>` type:
-```
+```c++
 template <char Ch>
 struct match_t {
     auto operator()(char c) const -> pc::maybe<char> {
@@ -146,7 +147,7 @@ auto parser =
 ```
 ## Important note for alternatives
 If you are using `operator|`, the order of alternatives is important. The first alternative that succeeds will be returned, even if there are other alternatives that could consume more input:
-```
+```c++
 auto parser = 
       match<'0'>
     | (match<'0'> & match<'1'> & match<'2'>)[pc::select<0>]
@@ -154,7 +155,7 @@ auto parser =
 ```
 With this, parsing `"012"` will only consume `0`.
 If you want the longest alternative to always win, you can use `operator||` instead:
-```
+```c++
 auto parser = 
        match<'0'>
     || (match<'0'> & match<'1'> & match<'2'>)[pc::select<0>]
@@ -164,7 +165,7 @@ This will consume `"012"`. `operator||` has the expense that it will always try 
 
 ## Syntax sugar
 It looks much nicer if we could start all of our alternative lines with `|`, even the first line. There is a little helper-type for that, called `pass`:
-```
+```c++
 auto parser = pc:pass
     | match<'0'>
     | (match<'0'> & match<'1'> & match<'2'>)[pc::select<0>]
@@ -197,3 +198,54 @@ This will match an `a` or nothing - but will succeed anyway. The succeeding valu
 
 # Matching the end
 It is possible to match the end of input with `pc::end`.
+
+# Recursion
+Recursion is usually the weak-point of parser combinators. This library tries to overcome this with two macros:
+ - `cppcmb_decl` for declaring a grammar rule
+ - `cppcmb_def` for defining a previously declared rule
+
+Let's write a recursive parser for just matching `0`s! We will throw away any result so we won't have to deal with infinitely-recursive types. Note that this example is purely for demonstration, you could implement this with the many combinator.
+```c++
+cppcmb_decl(many_ones, pc::product<>); // Name of rule is many_ones, returns an empty tuple
+cppcmb_def(many_ones) = pc::pass
+    | (match<'1'> & many_ones)[pc::select<>]
+    | match<'1'>
+    ;
+```
+Pretty simple, and fairly close to a real grammar. Note that we didn't write it left-recursive. We will get to that later, when discussing memorizing parsers.
+Applying the parser stays the same, `many_ones.apply(pc::reader(src))`.
+
+## A more complex recursive grammar
+Let's write a grammar, that can parse a number nested in any number of parenthesis. We will also convert the digit list to an actual C++ `int` to practice already discussed features of the library.
+```c++
+// A simple function to convert a digit list into an int
+int to_number(std::vector<char> const& digs) {
+    int r = 0;
+    for (auto c : digs) r = r * 10 + (c - '0');
+    return r;
+}
+
+// Note that the order of declarations and definitions don't matter. You can do it in any order you wish.
+// The only rule to keep is to declare everything before defining anything.
+cppcmb_decl(number, int);
+cppcmb_decl(digit, char);
+
+cppcmb_def(number) = pc::pass
+    | (match<'('> & number & match<')'>)[pc::select<1>]
+    | (+digit)[to_number]
+    ;
+    
+cppcmb_def(digit) = pc::pass
+    | match<'0'> | match<'1'> | match<'2'> | match<'3'> | match<'4'>
+    | match<'5'> | match<'6'> | match<'7'> | match<'8'> | match<'9'>
+    ;
+```
+Results:
+```
+"123" -> 123
+"((56))" -> 56
+"(((((234)))))" -> 234
+"(34" -> FAIL
+"((36)" -> FAIL
+```
+Unmatched parenthesis fail as expected.
