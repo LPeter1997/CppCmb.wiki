@@ -10,6 +10,7 @@
  9. [Matching the end](#Matching-the-end)
  10. [Recursion](#Recursion)
  11. [Memorization, left-recursion](#Memorization-left-recursion)
+ 12. [A full expression parser](#A-full-expression-parser)
 
 # Goals of the library
 This library tries to provide a simple way to write parsers as natural as possible. As you will see later in the tutorials, the library is capable of parsing from a DSL that is very close to BNF notation.
