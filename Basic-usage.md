@@ -348,7 +348,7 @@ cppcmb_def(many_ones_impl) = pc::pass
 ```
 
 # A full expression parser
-Now we know everything to write an expression parser (and evaluator) with correct precedence and associativity, supporting `+`, `-`, `*`, `/`, `^` and grouping with parenthesis. This is the full source:
+Now we know everything to write an expression parser (and evaluator) with correct precedence and associativity, supporting `+`, `-`, `*`, `/`, `^` and grouping with parenthesis. It will read user input line-by-line and evaluate the expression. This is the full source:
 ```c++
 namespace pc = cppcmb;
 
