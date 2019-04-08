@@ -9,6 +9,7 @@
  8. [Optional elements](#Optional-elements)
  9. [Matching the end](#Matching-the-end)
  10. [Recursion](#Recursion)
+ 11. [Memorization, left-recursion](#Memorization,-left-recursion)
 
 # Goals of the library
 This library tries to provide a simple way to write parsers as natural as possible. As you will see later in the tutorials, the library is capable of parsing from a DSL that is very close to BNF notation.
@@ -209,7 +210,7 @@ Let's write a recursive parser for just matching `0`s! We will throw away any re
 cppcmb_decl(many_ones, pc::product<>); // Name of rule is many_ones, returns an empty tuple
 cppcmb_def(many_ones) = pc::pass
     | (match<'1'> & many_ones)[pc::select<>]
-    | match<'1'>
+    | match<'1'>[pc::select<>]
     ;
 ```
 Pretty simple, and fairly close to a real grammar. Note that we didn't write it left-recursive. We will get to that later, when discussing memorizing parsers.
@@ -249,3 +250,88 @@ Results:
 "((36)" -> FAIL
 ```
 Unmatched parenthesis fail as expected.
+
+# Memorization, left-recursion
+There are two main problems so far:
+ - Alternatives can apply the same rule multiple times
+ - We can't do left recursion
+
+As it turns out, we can solve both problems with memorization!
+
+## Memorization
+Look at the following parser:
+```c++
+cppcmb_def(number) =
+      (+digit)[to_number]
+    ;
+
+cppcmb_def(addition) = pc::pass
+    | (number & match<'+'> & number)[add]
+    | (number & match<'-'> & number)[subtract]
+    | number
+    ;
+```
+When we parse the input `"12"`, the following happens:
+ - We try the first alternative, apply number successfully, but then fail to match a `+`
+ - We try the second alternative, apply number successfully, but then fail to match a `-`
+ - We try the last alternative, apply number successfully and the parse succeeds
+ 
+We applied `number` three times, but we already knew from the first application that it will succeed. This is not that important for this case, but for more complex grammars this can really hit performance. The solution is to use a memorizing parser, commonly known as a [packrat parser](https://en.wikipedia.org/wiki/Parsing_expression_grammar#Implementing_parsers_from_parsing_expression_grammars).
+We can turn a parser into a memorizing one like so:
+```c++
+cppcmb_def(number) =
+      (+digit)[to_number]
+    %= pc::as_memo
+    ;
+```
+If you build the parser from memorizing parsers, the complexity will degrade to linear-time instead of exponential-time. Note, that there will be extra memory-consumption in exchange.
+It's important that the memorizer will need some context to work with. We need to pass that to the reader:
+```
+auto ctx = pc::memo_context();
+auto result = parser.apply(pc::reader(src, ctx));
+```
+
+### Which parsers should I turn into a memorizing parser?
+If you accept the memory overhead, you might wonder what to turn into a packrat parser and what to leave as it is. My suggersion is to turn every named rule into a packrat parser, except the ones that only match a single character.
+
+## Direct left-recursion
+With some modifications to memorization, we can have direct left-recursive grammar:
+```c++
+cppcmb_decl(many_ones, pc::product<>);
+cppcmb_def(many_ones) = pc::pass
+    | (many_ones & match<'1'>)[pc::select<>]
+    | match<'1'>[pc::select<>]
+    %= pc::as_memo_d;
+```
+Note that we have `pc::as_memo_d` instead of just `pc::as_memo`. This is because direct left-recursion has a bit more overhead, so it's a separate option, to only have overhead you are willing to take.
+
+## Indirect left-recursion
+If we try our prevoius example with an indirection in between, we will see that it will fail:
+```c++
+cppcmb_decl(many_ones, pc::product<>);
+cppcmb_decl(many_ones_impl, pc::product<>);
+
+cppcmb_def(many_ones) =
+      many_ones_impl
+    %= pc::as_memo_d;
+
+cppcmb_def(many_ones_impl) = pc::pass
+    | (many_ones & match<'1'>)[pc::select<>]
+    | match<'1'>[pc::select<>]
+    %= pc::as_memo_d;
+```
+
+Indirect left-recursion requires a more complex algorithm to work, so it's a separate feature again. This time, it's `pc::as_memo_i`:
+```c++
+cppcmb_decl(many_ones, pc::product<>);
+cppcmb_decl(many_ones_impl, pc::product<>);
+
+cppcmb_def(many_ones) =
+      many_ones_impl
+    %= pc::as_memo_i;
+
+cppcmb_def(many_ones_impl) = pc::pass
+    | (many_ones & match<'1'>)[pc::select<>]
+    | match<'1'>[pc::select<>]
+    %= pc::as_memo_i;
+```
