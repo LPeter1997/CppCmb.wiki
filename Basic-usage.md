@@ -124,6 +124,8 @@ The library provides some useful transfomrations:
    inline constexpr auto match = pc::one[pc::filter(is_same_char<Ch>)];
    ```
 
+**Note: you always need to define your own matching functionality, as this library is intended to work for every input kind. If you have an underlying lexer for example, matching would involve looking at the token type, not the whole token itself.**
+
 # Parsing alternatives
 Let's say we want to do something slightly more complex: Having multiple alternative parsers, and apply them until one succeeds. This can be done with the `|` operator. For example, let's create a parser that either matches the character `a` or `b`, but nothing else:
 ```c++
@@ -294,6 +296,14 @@ auto result = parser.apply(pc::reader(src, ctx));
 ### Which parsers should I turn into a memorizing parser?
 If you accept the memory overhead, you might wonder what to turn into a packrat parser and what to leave as it is. My suggersion is to turn every named rule into a packrat parser, except the ones that only match a single character.
 
+### A little hepler
+You can ignore the steps of creating a context and a reader by using the `parser` wrapper. It can only be used on the top-level rule. Example:
+```c++
+std::string_view src = "...";
+auto parser = pc::parser(top_level_rule);
+auto result = parser.parse(src); // Note the different method name, no reader
+```
+
 ## Direct left-recursion
 With some modifications to memorization, we can have direct left-recursive grammar:
 ```c++
@@ -334,4 +344,89 @@ cppcmb_def(many_ones_impl) = pc::pass
     | (many_ones & match<'1'>)[pc::select<>]
     | match<'1'>[pc::select<>]
     %= pc::as_memo_i;
+```
+
+# A full expression parser
+Now we know everything to write an expression parser (and evaluator) with correct precedence and associativity, supporting `+`, `-`, `*`, `/`, `^` and grouping with parenthesis. This is the full source:
+```c++
+namespace pc = cppcmb;
+
+template <char Ch>
+bool is_same_char(char c) { return c == Ch; }
+
+template <char Ch>
+inline constexpr auto match = pc::one[pc::filter(is_same_char<Ch>)];
+
+int do_op(int x, char ch, int y) {
+    switch (ch) {
+    case '+': return x + y;
+    case '-': return x - y;
+    case '*': return x * y;
+    case '/': return x / y;
+    case '^': return (int)std::pow(x, y); // For simplicity
+    }
+}
+
+int to_num(std::vector<char> const& chs) {
+    int n = 0;
+    for (auto c : chs) n = n * 10 + (c - '0');
+    return n;
+}
+
+cppcmb_decl(expr,  int);
+cppcmb_decl(mul,   int);
+cppcmb_decl(expon, int);
+cppcmb_decl(atom,  int);
+cppcmb_decl(num,   int);
+cppcmb_decl(digit, char);
+
+cppcmb_def(expr) = pc::pass
+    | (expr & match<'+'> & mul) [do_op]
+    | (expr & match<'-'> & mul) [do_op]
+    | mul
+    %= pc::as_memo_d;
+
+cppcmb_def(mul) = pc::pass
+    | (mul & match<'*'> & expon) [do_op]
+    | (mul & match<'/'> & expon) [do_op]
+    | expon
+    %= pc::as_memo_d;
+
+cppcmb_def(expon) = pc::pass
+    | (atom & match<'^'> & expon) [do_op]
+    | atom
+    %= pc::as_memo_d;
+
+cppcmb_def(atom) = pc::pass
+    | (match<'('> & expr & match<')'>) [pc::select<1>]
+    | num
+    %= pc::as_memo_d;
+
+cppcmb_def(num) =
+      (+digit) [to_num]
+    ;
+
+cppcmb_def(digit) = pc::pass
+    | match<'0'> | match<'1'>
+    | match<'2'> | match<'3'>
+    | match<'4'> | match<'5'>
+    | match<'6'> | match<'7'>
+    | match<'8'> | match<'9'>
+    ;
+
+int main() {
+    auto parser = pc::parser(expr);
+    std::string line;
+
+    while (std::getline(std::cin, line)) {
+        auto res = parser.parse(line);
+        if (res.is_success()) {
+            std::cout << "Result = " << res.success().value() << std::endl;
+        }
+        else {
+            std::cout << "Failed to parse expression!" << std::endl;
+        }
+    }
+    return 0;
+}
 ```
