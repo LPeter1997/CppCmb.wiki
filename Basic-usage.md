@@ -16,7 +16,7 @@
 This library tries to provide a simple way to write parsers as natural as possible. As you will see later in the tutorials, the library is capable of parsing from a DSL that is very close to BNF notation.
 
 # Structure of the library
-The library is only a [single header-file](https://github.com/LPeter1997/CppCmb/blob/master/cppcmb.hpp). Everything is in the `cppcmb` namespace inside that. In this tutorial we will be using the following alias:
+The library is only a [single header-file](https://github.com/LPeter1997/CppCmb/blob/master/cppcmb.hpp). Everything is in the `cppcmb` namespace inside that. Since it's relatively long and we can usually write our grammar in `.cpp` files, in this tutorial we will be using the following alias:
 ```c++
 namespace pc = cppcmb; // PC as ParserCombinator
 ```
