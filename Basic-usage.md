@@ -4,6 +4,10 @@
  3. [Your first parser](#Your-first-parser)
  4. [Parsing multiple things in a sequence](#Parsing-multiple-things-in-a-sequence)
  5. [Transforming the parsed value](#Transforming-the-parsed-value)
+ 6. [Parsing alternatives](#Parsing-alternatives)
+ 7. [Parsing many of the same thing](# Parsing-many-of-the-same-thing)
+ 8. [Optional elements](#Optional-elements)
+ 9. [Matching the end](#Matching-the-end)
 
 # Goals of the library
 This library tries to provide a simple way to write parsers as natural as possible. As you will see later in the tutorials, the library is capable of parsing from a DSL that is very close to BNF notation.
@@ -119,7 +123,77 @@ The library provides some useful transfomrations:
    ```
 
 # Parsing alternatives
-Let's say we want to do something slightly more complex: Having multiple alternative parsers, and apply them until one succeeds. For example, let's create a parser that either matches the character `a` or `b`, but nothing else:
+Let's say we want to do something slightly more complex: Having multiple alternative parsers, and apply them until one succeeds. This can be done with the `|` operator. For example, let's create a parser that either matches the character `a` or `b`, but nothing else:
 ```c++
-// TODO
+auto parser = match<'a'> | match<'b'>;
 ```
+Simple enough. Let's write something more complex, like either matching a `0`, or a `0` in parenthesis:
+```c++
+// Note the formatting, kind of looks like something from Bison
+auto parser =
+      match<'0'>
+    | match<'('> & match<'0'> & match<')'>
+    ;
+```
+What's the return type for this? It's an `std::variant`-like type, called `sum`. For this case it's: `pc::sum<char, pc::product<char, char, char>>`. You can convert it to a standard `std::variant` with the method `as_variant()`.
+It might be worth to transform the alternatives to a single form instead:
+```c++
+auto parser =
+      match<'0'>
+    | (match<'('> & match<'0'> & match<')'>)[pc::select<1>]
+    ;
+// Now the value is a single char in all cases
+```
+## Important note for alternatives
+If you are using `operator|`, the order of alternatives is important. The first alternative that succeeds will be returned, even if there are other alternatives that could consume more input:
+```
+auto parser = 
+      match<'0'>
+    | (match<'0'> & match<'1'> & match<'2'>)[pc::select<0>]
+    ;
+```
+With this, parsing `"012"` will only consume `0`.
+If you want the longest alternative to always win, you can use `operator||` instead:
+```
+auto parser = 
+       match<'0'>
+    || (match<'0'> & match<'1'> & match<'2'>)[pc::select<0>]
+    ;
+```
+This will consume `"012"`. `operator||` has the expense that it will always try all alternatives.
+
+## Syntax sugar
+It looks much nicer if we could start all of our alternative lines with `|`, even the first line. There is a little helper-type for that, called `pass`:
+```
+auto parser = pc:pass
+    | match<'0'>
+    | (match<'0'> & match<'1'> & match<'2'>)[pc::select<0>]
+    ;
+```
+It's only purpose is that it gets ignored when it's the first alternative.
+
+# Parsing many of the same thing
+Sometimes there is the need to parse many of the same thing, like a comma-separated list. There is a so-called many-combinator for that, with the prefix `operator*`. Here is an example parser, that parses as many ones, as it can:
+```c++
+auto parser = *match<'1'>;
+```
+It will succeed, even if there is zero matches. The successful value of this will be an `std::vector<char>`. We can redirect it to another kind of sequential container:
+```c++
+auto parser = *match<'1'> >> pc::collect_to<std::list>; // std::list<char>
+auto parser2 = *match<'1'> >> pc::collect_to<std::list, my_allocator>; // std::list<char, my_allocator<char>>
+```
+## Parsing one, or more
+It's pretty common that we want at least one of something, or more. A great example for this is a number literal, which is at least one digit. We can match one or more things using the prefix `operator+`:
+```c++
+auto parser = +match<'a'>; // This will succeed wor one or more 'a's, succeeding value is std::vector<char>
+```
+
+# Optional elements
+There could be elements in the grammar, that are purely optional, meaning that the lack of that element doesn't mean that the parser should fail. We can turn parsers into optional parsers using the prefix `operator-`:
+```c++
+auto parser = -match<'a'>;
+```
+This will match an `a` or nothing - but will succeed anyway. The succeeding value is `pc::maybe<char>`.
+
+# Matching the end
+It is possible to match the end of input with `pc::end`.
