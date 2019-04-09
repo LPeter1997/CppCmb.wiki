@@ -239,10 +239,7 @@ cppcmb_def(number) = pc::pass
     | (+digit)[to_number]
     ;
     
-cppcmb_def(digit) = pc::pass
-    | match<'0'> | match<'1'> | match<'2'> | match<'3'> | match<'4'>
-    | match<'5'> | match<'6'> | match<'7'> | match<'8'> | match<'9'>
-    ;
+cppcmb_def(digit) = pc::one[pc::filter(isdigit)];
 ```
 Results:
 ```
@@ -407,13 +404,7 @@ cppcmb_def(num) =
       (+digit) [to_num]
     ;
 
-cppcmb_def(digit) = pc::pass
-    | match<'0'> | match<'1'>
-    | match<'2'> | match<'3'>
-    | match<'4'> | match<'5'>
-    | match<'6'> | match<'7'>
-    | match<'8'> | match<'9'>
-    ;
+cppcmb_def(digit) = pc::one[pc::filter(isdigit)];
 
 int main() {
     auto parser = pc::parser(expr);
