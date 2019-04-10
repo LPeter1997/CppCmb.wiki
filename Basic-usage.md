@@ -208,6 +208,8 @@ Recursion is usually the weak-point of parser combinators. This library tries to
  - `cppcmb_decl` for declaring a grammar rule
  - `cppcmb_def` for defining a previously declared rule
 
+**Important: Both of these macros must be used outside of a function (meaning global or namespace level).**
+
 Let's write a recursive parser for just matching `0`s! We will throw away any result so we won't have to deal with infinitely-recursive types. Note that this example is purely for demonstration, you could implement this with the many combinator.
 ```c++
 cppcmb_decl(many_ones, pc::product<>); // Name of rule is many_ones, returns an empty tuple
