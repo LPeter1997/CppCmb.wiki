@@ -37,20 +37,21 @@ auto result = parser.apply(reader);
 ```
 The result type is either a `pc::success<value>` or a `pc::failure`. `pc::success` tells us that the parse succeeded and the result contains the representation of the parsed segment. `pc::failure` means that the parsing failed. Example:
 ```c++
+std::cout << "Furthest peek: " << result.furthest() << std::endl; // Furthest the parser peeked in the input relative to the starting position
 if (result.is_success()) {
     auto& success = result.success(); // Access the result as a success type
     std::cout << "Parse succeeded!" << std::endl;
-    std::cout << "Characters consumed: " << success.remaining() << std::endl; // remaining() gives us the index for the remaining text
+    std::cout << "Characters consumed: " << success.matched() << std::endl; // matched() gives us the number of elements consumed by the parser
     std::cout << "Value: '" << success.value() << "'" << std::endl;
 }
 else {
     auto& failure = result.failure(); // Access the result as a failure type
     std::cout << "Parse failed!" << std::endl;
-    std::cout << "The furthest the parser got: " << failure.furthest() << std::endl; // furthest() gives us the furthest index that the parser read in the input
 }
 ```
 The above example will give us the following output:
 ```
+Furthest peek: 1
 Parse succeeded!
 Characters consumed: 1
 Value: 'H'
@@ -62,8 +63,8 @@ auto reader2 = pc::reader(src2);
 ```
 Running `parser.apply(reader2)` gives us the following:
 ```
+Furthest peek: 0
 Parse failed!
-The furthest the parser got: 0
 ```
 
 # Parsing multiple things in a sequence
@@ -79,7 +80,7 @@ std::string_view src = "abcd";
 auto result = parser.apply(pc::reader(src));
 auto& success = result.success();
 assert(success.value().as_tuple() == std::tuple('a', 'b', 'c'));
-assert(success.remaining() == 3);
+assert(success.matched() == 3);
 ```
 
 # Transforming the parsed value
