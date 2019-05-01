@@ -85,7 +85,7 @@ assert(success.matched() == 3);
 
 # Transforming the parsed value
 Most of the times having the raw parsed data is useless, because we want to do evaluation, build a parse tree or just simply ignore some elements that are only significant for parsing - like parenthesis usually. We want to be able to invoke a function that transforms the parsed value into something more useful. We can use the `operator[]` for that.
-Let's see an example, where we tranfrorm a parsed character into it's upper-case form:
+Let's see an example, where we transfrorm a parsed character into it's upper-case form:
 ```c++
 auto parser = pc::one[toupper];
 std::string_view src = "abc";
@@ -111,7 +111,7 @@ For example, let's say we want to accept only strings that start with the `"abc"
 auto parser = match<'a'> & match<'b'> & match<'c'>;
 ```
 ## Builtin transformations
-The library provides some useful transfomrations:
+The library provides some useful transformations:
  - `select<Is...>`: Selects certain elements from a product-type. For example, we can drop parenthesis like this:
    ```c++
    auto parser = (match<'('> & pc::one & match<')'>)[pc::select<1>];
